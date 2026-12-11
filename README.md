@@ -1,37 +1,84 @@
-# ORCA Hand 课程项目
+# ORCA Dexterous Hand
 
-## 机械手控制程序
+A tendon-driven robotic hand with STS3215 actuation, an English control desk and camera-based finger following.
 
-代码入口是 [`software/orca_core`](software/orca_core)。其中包含 STS3215 右手桌面控制、
-限位标定、姿态保存与回放、摄像头手势识别、视觉跟随和猜拳游戏。
-控制程序随本仓库一起下载，无需初始化该目录的子模块；Windows 启动入口为
-`software/orca_core/start_orca.bat`。
+![The tendon-routed hand beside the assembled STS3215-driven system.](docs/media/orca-cover.webp)
 
-| 要做什么 | 阅读入口 |
-|---|---|
-| 安装环境、启动程序 | [控制程序 README](software/orca_core/README.md) |
-| 了解目录、模块职责和控制调用关系 | [代码导览](software/orca_core/docs/code-guide.md) |
-| 操作桌面、标定、姿态与视觉功能 | [桌面操作手册](software/orca_core/docs/desktop-guide.md) |
-| 查看软件边界、验证命令和来源 | [软件接入](docs/software.md) |
+I adapted the open-source ORCA Hand v2 platform, assembled the printed hand and tendon drive, and integrated the servo hardware with desktop control and visual following. The build uses 17 Feetech STS3215 servos: 16 for the fingers and one for the wrist.
 
-主程序位于 `software/orca_core/orca_core/`，当前右手配置位于
-`software/orca_core/configs/sts3215-right/`，测试位于 `software/orca_core/tests/`。
-`legacy/scs225/` 保存历史实验；`software/orca_core_official` 是独立的官方参考子模块。
-视觉防碰撞仍有待完成的实物标定，不能视为已验证的整手保护。
+## Demo
 
-方案：**V1000 右手＋N-B 安装件＋飞特 STS3215 新舵机**。整手需 17 个舵机，首批先买 1 个测试。当前已整理好前期交接文件，下一步是采购、打印和实物验证。
+The recording shows the hand opening, closing into a fist and opening again beside the camera preview. The excerpt plays at its original speed.
 
-## 按分工打开文件
+![The robotic hand follows an open-close movement beside the live camera preview.](docs/media/orca-tracking-demo.gif)
 
-| 负责什么 | 打开哪个文件 | 现在做什么 |
-|---|---|---|
-| Proposal | [项目目标、预算和提交要求](docs/project.md) | 完成并核对两页内的 proposal |
-| 采购 | [Excel 材料清单](hardware/bom/ORCA_v2_Feetech_BOM_中文.xlsx) | 舵机先买 1 个，核对其余配件和耗材 |
-| 打印与硅胶 | [3MF 工程](hardware/3d_print/ORCA_v1000_NB_Right_P1S.3mf) · [打印说明](hardware/3d_print/README.md) | 准备 1 kg PLA、约 40–50 g 软 TPU 和硅胶材料 |
-| 装配与测试 | [中文教程](docs/tutorial.md) | 先完成单舵机测试和一根手指，再扩展整手 |
+## Building the tendon drive
 
-**打印盘＝同一批摆在打印机平台上的零件。** 工程共 8 盘，通常分 8 批打印，使用同一块实体打印板即可。文件采用 P1S / 0.4 mm 预设；学校若用 P2S、A1 或 H2D，先切换对应机型再切片。
+I redesigned the tendon spools for the STS3215 mounting pattern and adjusted their exit angle. I then routed the tendons through the printed finger joints, fitted the digits to the palm and installed the servo bank below the hand.
 
-## Reference
+| Finger assembly | Servo bank |
+| --- | --- |
+| ![Four finger assemblies with their tendons threaded.](docs/media/orca-fingers.webp) | ![Servos and spools installed in the printed frame.](docs/media/orca-servos.webp) |
+| Printed links, fingertip covers and tendon routing. | The motors wind the tendons to move the joints. |
 
-[资料来源](docs/sources.md) · [电源连接](docs/wiring.md) · [软件参考](docs/software.md) · [演示计划](docs/demo.md)
+The mechanical work includes the V1000 right-hand build, N-B mounting parts, printed components and actuator adaptation. The repository contains the print project, bill of materials and assembly records.
+
+## Controlling the hand
+
+I brought joint control, endpoint calibration, encoder readouts, saved poses and motion sequences into one desktop application. Camera following and Rock Paper Scissors use the same hand configuration.
+
+![The English control desk with joint targets, measured positions, saved poses and motion sequences.](docs/media/orca-desktop.webp)
+
+```mermaid
+flowchart LR
+    Camera[Camera] --> Tracking[ORCA tracking and retargeting]
+    Tracking --> Desk[Calibrated joint targets]
+    Manual[Joint sliders and saved poses] --> Desk
+    Desk --> Bus[Serial bus]
+    Bus --> Hand[STS3215 tendon drive]
+    Hand -->|Encoder feedback| Desk
+```
+
+Visual following uses the upstream ORCA tracker and RMSprop URDF retargeter. I integrated their finger targets with this hand's calibrated motor ranges, smoothing and stale-frame handling. Following is explicitly enabled from the interface, and the wrist remains under manual control.
+
+The current build demonstrates joint motion, pose replay and camera interaction on the bench. Physical clearance validation for the optional collision gate remains ongoing. See the [vision guide](software/orca_core/docs/vision.md) for the current configuration and validation details.
+
+## Run on Windows
+
+Install Git and Miniconda or Anaconda, then run these commands in Anaconda Prompt.
+
+```bat
+git clone https://github.com/AzBuildDev/ORCA-Hand-v2-Project.git
+cd ORCA-Hand-v2-Project\software\orca_core
+conda env create -f environment.yml
+conda activate robot_project
+python scripts/configure_environment.py
+python -m pip check
+python scripts/check_checkout.py
+python -X utf8 -m orca_core.launcher --help
+```
+
+To operate the hand, launch `start_orca.bat` from `software/orca_core`. Startup attempts a serial connection and may move to the selected connection pose. The stored limits and poses belong to this assembly; calibrate another hand before using them.
+
+Camera tracking has a separate setup step. Follow the [control software README](software/orca_core/README.md#camera-tracking-and-the-game) to install its pinned runtime and models.
+
+## Explore the project
+
+| Material | Location |
+| --- | --- |
+| Desktop application and motor control | [software/orca_core](software/orca_core) |
+| Right-hand configuration and calibration | [configs/sts3215-right](software/orca_core/configs/sts3215-right) |
+| Desktop operation guide | [desktop-guide.md](software/orca_core/docs/desktop-guide.md) |
+| Software architecture and data ownership | [code-guide.md](software/orca_core/docs/code-guide.md) |
+| Print project | [ORCA_v1000_NB_Right_P1S.3mf](hardware/3d_print/ORCA_v1000_NB_Right_P1S.3mf) |
+| Bill of materials | [hardware/bom](hardware/bom) |
+| Assembly guide | [docs/tutorial.md](docs/tutorial.md) |
+| Final course report | [Report.docx](Report.docx) |
+
+The desktop source is embedded in this repository. To retrieve the pinned hardware and official software reference repositories as well, run `git submodule update --init --recursive`.
+
+## Sources and credits
+
+This is a BNBU Introduction to Robotics course project built on ORCA Hand v2. It includes the STS3215 adaptation, physical assembly, calibration and integrated control work described above.
+
+The hardware and software build on [ORCA Hand](https://github.com/orcahand), [N-B Studio's ORCA Core](https://github.com/N-B-Studio/orca_core) and the Feetech adaptation listed in the source records. The desktop also retains an ORCA UI reference license. Attribution and licensing details are recorded in [sources.json](sources.json), [docs/sources.md](docs/sources.md), the [ORCA Core MIT license](software/orca_core/LICENSE) and the [ORCA UI reference license](docs/references/LICENSE-orca-ui.txt).

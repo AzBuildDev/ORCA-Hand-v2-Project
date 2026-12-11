@@ -25,7 +25,7 @@ available alongside the project's desktop application.
 Install Git and Miniconda or Anaconda. In Anaconda Prompt:
 
 ```bat
-git clone https://github.com/LinkisLethe/ORCA-Hand-v2-Project.git
+git clone https://github.com/AzBuildDev/ORCA-Hand-v2-Project.git
 cd ORCA-Hand-v2-Project\software\orca_core
 conda env create -f environment.yml
 conda activate robot_project
